@@ -1,0 +1,24 @@
+# Local development stack. Production uses managed Postgres/Redis with TLS (see docs/SECURITY.md).
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kinship
+      POSTGRES_PASSWORD: kinship
+      POSTGRES_DB: kinship
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:6379:6379"]
+  api:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://kinship:kinship@postgres:5432/kinship
+      REDIS_URL: redis://redis:6379
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [postgres, redis]
+volumes:
+  pgdata:
