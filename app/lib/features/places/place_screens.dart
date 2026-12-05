@@ -148,9 +148,13 @@ class _PlaceDetailScreenState extends ConsumerState<PlaceDetailScreen> {
 
 /// Pan the map under a fixed centre pin, choose a radius and a name.
 class PlaceEditorScreen extends ConsumerStatefulWidget {
-  const PlaceEditorScreen({super.key, required this.circleId, this.placeId});
+  const PlaceEditorScreen({super.key, required this.circleId, this.placeId, this.suggestedName, this.suggestedIcon});
   final String circleId;
   final String? placeId;
+
+  /// Prefill from a suggestion in the Places list ("Add your School").
+  final String? suggestedName;
+  final String? suggestedIcon;
   @override
   ConsumerState<PlaceEditorScreen> createState() => _PlaceEditorScreenState();
 }
@@ -184,6 +188,8 @@ class _PlaceEditorScreenState extends ConsumerState<PlaceEditorScreen> {
       _icon = p.icon;
       _address = p.address;
     } else {
+      if (widget.suggestedName != null) _name.text = widget.suggestedName!;
+      if (widget.suggestedIcon != null && placeIcons.containsKey(widget.suggestedIcon)) _icon = widget.suggestedIcon!;
       final here = await ref.read(locationEngineProvider).refreshNow();
       _center = here == null ? const LatLng(37.7749, -122.4194) : LatLng(here.lat, here.lng);
       _lookupAddress();

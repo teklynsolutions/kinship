@@ -14,6 +14,7 @@ import '../../state/providers.dart';
 import '../../ui/components.dart';
 import '../../ui/format.dart';
 import '../../ui/map_markers.dart';
+import '../safety/checkin_sheet.dart';
 
 class MemberDetailScreen extends ConsumerStatefulWidget {
   const MemberDetailScreen({super.key, required this.circleId, required this.userId});
@@ -152,7 +153,22 @@ class _MemberDetailScreenState extends ConsumerState<MemberDetailScreen> {
                 if (member.location.battery != null) KBattery(level: member.location.battery!, charging: member.location.charging ?? false),
               ]),
             ),
-            if (!isMe)
+            if (isMe)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+                child: Row(children: [
+                  Expanded(child: _Action(icon: CupertinoIcons.checkmark_seal_fill, label: 'Check In', onTap: () => showCheckInSheet(context, widget.circleId))),
+                  const SizedBox(width: KSpace.xs),
+                  Expanded(
+                    child: member.location.state == LocationState.bubble
+                        ? _Action(icon: CupertinoIcons.circle, label: 'Pop Bubble', onTap: () => runK(context, () => ref.read(repoProvider).popBubble(widget.circleId), success: 'Bubble popped'))
+                        : _Action(icon: CupertinoIcons.circle_grid_hex_fill, label: 'Bubble', onTap: () => context.push('/bubble/${widget.circleId}')),
+                  ),
+                  const SizedBox(width: KSpace.xs),
+                  Expanded(child: _Action(icon: CupertinoIcons.exclamationmark_shield_fill, label: 'SOS', onTap: () => context.push('/sos'))),
+                ]),
+              )
+            else
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
                 child: Row(children: [

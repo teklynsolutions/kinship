@@ -6,8 +6,9 @@ import '../../core/theme/tokens.dart';
 import '../../state/providers.dart';
 import '../../ui/components.dart';
 
-/// Driving. Phase 1 detects and shows when circle members are driving (speed on
-/// the map and in the timeline). Drive reports, scores and crash detection
+/// Driving details, opened from the Weekly Driver Report card on the Safety tab.
+/// Phase 1 detects and shows when circle members are driving (speed on the map
+/// and in the timeline). Drive reports, scores and crash detection
 /// ship in Phase 2 (see docs/ROADMAP.md).
 class DrivingTab extends ConsumerWidget {
   const DrivingTab({super.key});

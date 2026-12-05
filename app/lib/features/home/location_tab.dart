@@ -12,11 +12,12 @@ import '../../state/providers.dart';
 import '../../ui/components.dart';
 import '../../ui/format.dart';
 import '../../ui/map_markers.dart';
-import '../places/place_icons.dart';
+import '../../ui/patterns.dart';
 import '../safety/checkin_sheet.dart';
 
-/// The home screen: a full-bleed map of the active circle with a draggable
-/// sheet listing people and places.
+/// The home screen: a full-bleed map of the active circle. A draggable People
+/// sheet sits at the bottom; Check In, SOS and the map style float just above it.
+/// Places open from the sheet header as their own list.
 class LocationTab extends ConsumerStatefulWidget {
   const LocationTab({super.key});
   @override
@@ -28,7 +29,8 @@ class _LocationTabState extends ConsumerState<LocationTab> {
   GoogleMapController? _map;
   Set<Marker> _markers = {};
   String? _fittedCircle;
-  int _segment = 0; // 0 people, 1 places
+  double _extent = 0.36;
+  MapType _mapType = MapType.normal;
 
   @override
   void dispose() {
@@ -95,6 +97,21 @@ class _LocationTabState extends ConsumerState<LocationTab> {
     _sheet.animateTo(0.22, duration: KMotion.normal, curve: KMotion.curve);
   }
 
+  Future<void> _chooseMapType() async {
+    final picked = await showCupertinoModalPopup<MapType>(
+      context: context,
+      builder: (c) => CupertinoActionSheet(
+        title: const Text('Map Style'),
+        actions: [
+          for (final (type, label) in const [(MapType.normal, 'Standard'), (MapType.hybrid, 'Satellite'), (MapType.terrain, 'Terrain')])
+            CupertinoActionSheetAction(isDefaultAction: type == _mapType, onPressed: () => Navigator.pop(c, type), child: Text(label)),
+        ],
+        cancelButton: CupertinoActionSheetAction(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _mapType = picked);
+  }
+
   @override
   Widget build(BuildContext context) {
     final circleId = ref.watch(activeCircleIdProvider);
@@ -149,11 +166,12 @@ class _LocationTabState extends ConsumerState<LocationTab> {
     };
 
     return CupertinoPageScaffold(
-      child: Stack(children: [
+      child: LayoutBuilder(builder: (context, box) => Stack(children: [
         Positioned.fill(
           child: GoogleMap(
             initialCameraPosition: const CameraPosition(target: LatLng(37.7749, -122.4194), zoom: 3),
-            style: dark ? mapStyleDark : mapStyleLight,
+            style: _mapType == MapType.normal ? (dark ? mapStyleDark : mapStyleLight) : null,
+            mapType: _mapType,
             markers: _markers,
             circles: circles,
             myLocationEnabled: false,
@@ -186,7 +204,32 @@ class _LocationTabState extends ConsumerState<LocationTab> {
             ),
           ]),
         ),
-        DraggableScrollableSheet(
+        // Quick actions ride just above the sheet and fade out when it is expanded.
+        Positioned(
+          left: KSpace.md,
+          right: KSpace.md,
+          bottom: box.maxHeight * _extent + KSpace.xs,
+          child: IgnorePointer(
+            ignoring: _extent > 0.6,
+            child: AnimatedOpacity(
+              duration: KMotion.fast,
+              opacity: _extent > 0.6 ? 0 : 1,
+              child: Row(children: [
+                KFloatingPill(label: 'Check In', icon: CupertinoIcons.checkmark_seal_fill, onPressed: () => showCheckInSheet(context, circleId)),
+                const SizedBox(width: KSpace.xs),
+                KFloatingPill(label: 'SOS', icon: CupertinoIcons.exclamationmark_shield_fill, color: CupertinoColors.systemRed, onPressed: () => context.push('/sos')),
+                const Spacer(),
+                KCircleButton(icon: CupertinoIcons.map_fill, semanticLabel: 'Map style', onPressed: _chooseMapType),
+              ]),
+            ),
+          ),
+        ),
+        NotificationListener<DraggableScrollableNotification>(
+          onNotification: (n) {
+            if ((n.extent - _extent).abs() > 0.005) setState(() => _extent = n.extent);
+            return false;
+          },
+          child: DraggableScrollableSheet(
           controller: _sheet,
           initialChildSize: 0.36,
           minChildSize: 0.14,
@@ -198,12 +241,11 @@ class _LocationTabState extends ConsumerState<LocationTab> {
             circleId: circleId,
             circle: circle,
             places: places,
-            segment: _segment,
-            onSegment: (s) => setState(() => _segment = s),
             onFocusMember: _focusMember,
           ),
         ),
-      ]),
+        ),
+      ])),
     );
   }
 }
@@ -315,13 +357,11 @@ class _TopBar extends ConsumerWidget {
 }
 
 class _Sheet extends ConsumerWidget {
-  const _Sheet({required this.scroll, required this.circleId, required this.circle, required this.places, required this.segment, required this.onSegment, required this.onFocusMember});
+  const _Sheet({required this.scroll, required this.circleId, required this.circle, required this.places, required this.onFocusMember});
   final ScrollController scroll;
   final String circleId;
   final AsyncValue<CircleDetail> circle;
   final List<Place> places;
-  final int segment;
-  final ValueChanged<int> onSegment;
   final ValueChanged<Member> onFocusMember;
 
   @override
@@ -344,21 +384,20 @@ class _Sheet extends ConsumerWidget {
               child: Column(children: [
                 const KGrabber(),
                 Row(children: [
-                  Expanded(
-                    child: CupertinoSlidingSegmentedControl<int>(
-                      groupValue: segment,
-                      onValueChanged: (v) => onSegment(v ?? 0),
-                      children: const {0: Text('People'), 1: Text('Places')},
-                    ),
+                  Expanded(child: Text('People', style: KText.title2)),
+                  KButton(
+                    'Places',
+                    small: true,
+                    expand: false,
+                    style: KButtonStyle.tinted,
+                    icon: CupertinoIcons.building_2_fill,
+                    onPressed: () => context.push('/places/$circleId'),
                   ),
-                  const SizedBox(width: KSpace.xs),
-                  KButton('Check In', small: true, expand: false, style: KButtonStyle.tinted, icon: CupertinoIcons.checkmark_seal_fill, onPressed: () => showCheckInSheet(context, circleId)),
                 ]),
               ]),
             ),
           ),
-          if (segment == 0)
-            ...switch (circle) {
+          ...switch (circle) {
               AsyncData(:final value) => [
                   SliverList.builder(
                     itemCount: value.members.length,
@@ -371,31 +410,12 @@ class _Sheet extends ConsumerWidget {
                     ),
                   ),
                   SliverToBoxAdapter(
-                    child: _AddRow(icon: CupertinoIcons.person_add_solid, label: 'Add a Person', onTap: () => context.push('/circles/$circleId/invite')),
+                    child: _AddRow(icon: CupertinoIcons.person_add_solid, label: 'Add a New Member', onTap: () => context.push('/circles/$circleId/invite')),
                   ),
                 ],
               AsyncError(:final error) => [SliverToBoxAdapter(child: KErrorView(error: error, onRetry: () => ref.invalidate(circleDetailProvider(circleId))))],
               _ => [const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(KSpace.xl), child: KLoading()))],
-            }
-          else ...[
-            SliverList.builder(
-              itemCount: places.length,
-              itemBuilder: (c, i) {
-                final p = places[i];
-                final here = p.membersHere.length;
-                return CupertinoListTile(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: 10),
-                  leading: PlaceIconBadge(icon: p.icon),
-                  leadingSize: 40,
-                  title: Text(p.name, style: KText.headline),
-                  subtitle: Text(here == 0 ? (p.address ?? 'No one here') : '$here here now', style: KText.footnote.secondaryIn(context)),
-                  trailing: p.myAlerts.isNotEmpty ? Icon(CupertinoIcons.bell_fill, size: 16, color: KColors.brand.resolveFrom(context)) : null,
-                  onTap: () => context.push('/places/$circleId/${p.id}'),
-                );
-              },
-            ),
-            SliverToBoxAdapter(child: _AddRow(icon: CupertinoIcons.add, label: 'Add a Place', onTap: () => context.push('/places/$circleId/new'))),
-          ],
+            },
           const SliverToBoxAdapter(child: SizedBox(height: 120)),
         ],
       ),
@@ -424,7 +444,13 @@ class _MemberRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.md, vertical: 10),
           child: Row(children: [
-            KAvatar(initials: member.initials, color: member.avatarColor, size: 48),
+            SizedBox(
+              width: 56,
+              child: Column(children: [
+                KAvatar(initials: member.initials, color: member.avatarColor, size: 48),
+                if (l.battery != null) ...[const SizedBox(height: 3), KBattery(level: l.battery!, charging: l.charging ?? false)],
+              ]),
+            ),
             const SizedBox(width: KSpace.sm),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -439,7 +465,7 @@ class _MemberRow extends StatelessWidget {
                   Text(status, style: KText.subhead.secondaryIn(context), maxLines: 1, overflow: TextOverflow.ellipsis),
               ]),
             ),
-            if (l.battery != null) KBattery(level: l.battery!, charging: l.charging ?? false),
+            Icon(CupertinoIcons.chevron_right, size: 14, color: KColors.tertiaryLabel.resolveFrom(context)),
           ]),
         ),
       ),

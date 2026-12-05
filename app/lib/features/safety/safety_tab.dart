@@ -11,7 +11,11 @@ import '../../data/models.dart';
 import '../../state/providers.dart';
 import '../../ui/components.dart';
 import '../../ui/format.dart';
+import '../../ui/patterns.dart';
 
+/// Safety dashboard: SOS first, then quick tiles, then grouped cards for
+/// driving, digital and on-the-road safety. Paid features show the plan that
+/// unlocks them instead of being hidden.
 class SafetyTab extends ConsumerWidget {
   const SafetyTab({super.key});
 
@@ -22,6 +26,10 @@ class SafetyTab extends ConsumerWidget {
     final sos = ref.watch(activeSosProvider).value ?? const <SosAlert>[];
     final mine = sos.where((a) => a.mine).firstOrNull;
     final ent = me?.entitlements;
+    final setupNeeded = me != null && (!me.hasSosPin || contacts.isEmpty);
+    final driveDetection = me?.setting('driveDetection') ?? true;
+
+    Widget plan(bool included, String name) => included ? const KPlanBadge('Included', locked: false) : KPlanBadge(name);
 
     return KPage(
       title: 'Safety',
@@ -41,43 +49,135 @@ class SafetyTab extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
           child: _SosButton(active: mine, onTap: () => context.push('/sos')),
         ),
-        const SizedBox(height: KSpace.xl),
-        KSection(
-          header: 'Emergency contacts',
-          footer: contacts.isEmpty
-              ? 'Add people outside your circle who should get a text and email with your location when you send an SOS.'
-              : 'They get a text and email with your location when you send an SOS.',
-          children: [
-            for (final c in contacts) KRow(icon: CupertinoIcons.person_crop_circle_fill, iconColor: CupertinoColors.systemRed, title: c.name, subtitle: c.phone ?? c.email, chevron: false),
-            KRow(title: contacts.isEmpty ? 'Add Emergency Contacts' : 'Manage Contacts', icon: CupertinoIcons.add, iconColor: CupertinoColors.systemGreen, onTap: () => context.push('/settings/emergency-contacts')),
-          ],
+        if (setupNeeded && mine == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(KSpace.md, KSpace.sm, KSpace.md, 0),
+            child: KCard(
+              onTap: () => context.push('/sos/setup'),
+              child: Row(children: [
+                Icon(CupertinoIcons.sparkles, color: KColors.brand.resolveFrom(context)),
+                const SizedBox(width: KSpace.sm),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Finish setting up SOS', style: KText.headline),
+                    Text('Add emergency contacts and a PIN. Takes a minute.', style: KText.footnote.secondaryIn(context)),
+                  ]),
+                ),
+                Icon(CupertinoIcons.chevron_right, size: 14, color: KColors.tertiaryLabel.resolveFrom(context)),
+              ]),
+            ),
+          ),
+        const SizedBox(height: KSpace.md),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+          child: Row(children: [
+            Expanded(
+              child: _Tile(
+                icon: CupertinoIcons.person_2_fill,
+                color: CupertinoColors.systemPink,
+                title: 'Emergency Contacts',
+                value: '${contacts.length}',
+                caption: contacts.length == 1 ? 'Contact added' : 'Contacts added',
+                onTap: () => context.push('/settings/emergency-contacts'),
+              ),
+            ),
+            const SizedBox(width: KSpace.sm),
+            Expanded(
+              child: _Tile(
+                icon: CupertinoIcons.bell_fill,
+                color: CupertinoColors.systemOrange,
+                title: 'Alerts',
+                value: '${sos.length}',
+                caption: sos.isEmpty ? 'No active alerts' : 'Active now',
+                onTap: () => context.push('/notifications'),
+              ),
+            ),
+          ]),
         ),
-        KSection(header: 'Protection', children: [
-          KRow(
+        const KSectionTitle('Driving Safety'),
+        KDashCard(children: [
+          KDashRow(
+            icon: CupertinoIcons.car_fill,
+            iconColor: CupertinoColors.systemBlue,
+            title: 'Drive Detection',
+            subtitle: 'Shows "Driving" and speed to your circle',
+            trailing: CupertinoSwitch(
+              value: driveDetection,
+              activeTrackColor: KColors.brand.resolveFrom(context),
+              onChanged: (v) => runK(context, () async {
+                await ref.read(repoProvider).updateMe(settings: {'driveDetection': v});
+                ref.invalidate(meProvider);
+              }),
+            ),
+          ),
+          KDashRow(
             icon: CupertinoIcons.car_detailed,
             iconColor: CupertinoColors.systemOrange,
             title: 'Crash Detection',
-            subtitle: (ent?.crashDetection ?? false) ? 'Included in your plan · arrives in the next update' : 'Upgrade to get help automatically after a crash',
+            badge: plan(ent?.crashDetection ?? false, 'Plus'),
+            subtitle: (ent?.crashDetection ?? false) ? 'Arrives in the next update' : 'Get help automatically after a crash',
             onTap: () => context.go('/membership'),
           ),
-          KRow(
+          KDashRow(
             icon: CupertinoIcons.phone_fill,
             iconColor: CupertinoColors.systemRed,
             title: 'Emergency Dispatch',
-            subtitle: (ent?.emergencyDispatch ?? false) ? 'Included in your plan' : 'Trained agents send help to your location',
+            badge: plan(ent?.emergencyDispatch ?? false, 'Pro'),
+            subtitle: 'Trained agents send help to your location',
             onTap: () => context.go('/membership'),
           ),
-          KRow(
+        ]),
+        const SizedBox(height: KSpace.sm),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.md),
+          child: KCard(
+            onTap: () => context.push('/driving'),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('Weekly Driver Report', style: KText.headline)),
+                plan(ent?.driverReports ?? false, 'Pro'),
+              ]),
+              const SizedBox(height: 2),
+              Text('Trips, top speed, hard braking and phone use. Coming in the next update.', style: KText.footnote.secondaryIn(context)),
+              const SizedBox(height: KSpace.sm),
+              const Row(children: [
+                Expanded(child: KStatTile(value: '—', label: 'Total drives', locked: true)),
+                SizedBox(width: KSpace.xs),
+                Expanded(child: KStatTile(value: '—', label: 'Top speed', locked: true)),
+                SizedBox(width: KSpace.xs),
+                Expanded(child: KStatTile(value: '—', label: 'Distance', locked: true)),
+              ]),
+            ]),
+          ),
+        ),
+        const KSectionTitle('Digital Safety'),
+        KDashCard(children: [
+          KDashRow(
             icon: CupertinoIcons.lock_shield_fill,
             iconColor: CupertinoColors.systemIndigo,
             title: 'Identity Theft Protection',
-            subtitle: (ent?.identityProtection ?? false) ? 'Included in your plan' : 'Breach alerts and reimbursement',
+            badge: plan(ent?.identityProtection ?? false, 'Plus'),
+            subtitle: 'Breach alerts and reimbursement',
             onTap: () => context.go('/membership'),
           ),
-          KRow(icon: CupertinoIcons.phone_circle_fill, iconColor: CupertinoColors.systemGreen, title: 'Call Emergency Services', chevron: false, onTap: () => _callEmergency(context)),
         ]),
-        KSection(header: 'Recent', children: [
-          KRow(icon: CupertinoIcons.bell_fill, iconColor: CupertinoColors.systemRed, title: 'Notifications', onTap: () => context.push('/notifications')),
+        const KSectionTitle('Help Nearby'),
+        KDashCard(children: [
+          KDashRow(
+            icon: CupertinoIcons.wrench_fill,
+            iconColor: CupertinoColors.systemGrey,
+            title: 'Roadside Assistance',
+            badge: plan(ent?.roadsideAssistance ?? false, 'Pro'),
+            subtitle: 'Towing, flat tires, lockouts',
+            onTap: () => context.go('/membership'),
+          ),
+          KDashRow(
+            icon: CupertinoIcons.phone_circle_fill,
+            iconColor: CupertinoColors.systemGreen,
+            title: 'Call Emergency Services',
+            trailing: const SizedBox.shrink(),
+            onTap: () => _callEmergency(context),
+          ),
         ]),
       ],
     );
@@ -87,6 +187,39 @@ class SafetyTab extends ConsumerWidget {
     if (await confirmK(context, title: 'Call emergency services?', message: 'This calls your local emergency number.', action: 'Call')) {
       await launchUrl(Uri.parse('tel:${emergencyNumber()}'));
     }
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.icon, required this.color, required this.title, required this.value, required this.caption, required this.onTap});
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String value;
+  final String caption;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = CupertinoDynamicColor.resolve(color, context);
+    return Semantics(
+      button: true,
+      label: '$title, $value $caption',
+      excludeSemantics: true,
+      child: KCard(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 18, color: c),
+            const SizedBox(width: 6),
+            Expanded(child: Text(title, style: KText.footnote.semibold, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ]),
+          const SizedBox(height: KSpace.xs),
+          Text(value, style: KText.title1),
+          Text(caption, style: KText.caption1.secondaryIn(context)),
+        ]),
+      ),
+    );
   }
 }
 

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import 'features/auth/auth_screens.dart';
 import 'features/chat/chat_screens.dart';
+import 'features/circles/bubble_intro_screen.dart';
 import 'features/circles/circle_settings_screen.dart';
 import 'features/circles/circle_setup_screens.dart';
 import 'features/circles/member_detail_screen.dart';
@@ -13,7 +14,9 @@ import 'features/home/location_tab.dart';
 import 'features/membership/membership_tab.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/places/place_screens.dart';
+import 'features/places/places_list_screen.dart';
 import 'features/safety/safety_tab.dart';
+import 'features/safety/sos_setup_screen.dart';
 import 'features/settings/settings_screens.dart';
 import 'state/providers.dart';
 
@@ -46,18 +49,21 @@ GoRouter buildRouter(WidgetRef ref) {
         builder: (c, s, shell) => HomeShell(shell: shell),
         branches: [
           StatefulShellBranch(routes: [r('/', (_) => const LocationTab())]),
-          StatefulShellBranch(routes: [r('/driving', (_) => const DrivingTab())]),
           StatefulShellBranch(routes: [r('/safety', (_) => const SafetyTab())]),
           StatefulShellBranch(routes: [r('/membership', (_) => const MembershipTab())]),
         ],
       ),
+      r('/driving', (_) => const DrivingTab()),
+      r('/bubble/:circleId', (s) => BubbleIntroScreen(circleId: s.pathParameters['circleId']!), modal: true),
+      r('/sos/setup', (_) => const SosSetupScreen(), modal: true),
+      r('/places/:circleId', (s) => PlacesListScreen(circleId: s.pathParameters['circleId']!), modal: true),
       r('/circles/setup', (_) => const CircleSetupScreen()),
       r('/circles/create', (_) => const CreateCircleScreen(), modal: true),
       r('/circles/join', (_) => const JoinCircleScreen(), modal: true),
       r('/circles/:id/invite', (s) => InviteScreen(circleId: s.pathParameters['id']!, isNew: s.uri.queryParameters['new'] == '1')),
       r('/circles/:id/settings', (s) => CircleSettingsScreen(circleId: s.pathParameters['id']!)),
       r('/member/:circleId/:userId', (s) => MemberDetailScreen(circleId: s.pathParameters['circleId']!, userId: s.pathParameters['userId']!)),
-      r('/places/:circleId/new', (s) => PlaceEditorScreen(circleId: s.pathParameters['circleId']!), modal: true),
+      r('/places/:circleId/new', (s) => PlaceEditorScreen(circleId: s.pathParameters['circleId']!, suggestedName: s.uri.queryParameters['name'], suggestedIcon: s.uri.queryParameters['icon']), modal: true),
       r('/places/:circleId/:placeId', (s) => PlaceDetailScreen(circleId: s.pathParameters['circleId']!, placeId: s.pathParameters['placeId']!)),
       r('/places/:circleId/:placeId/edit', (s) => PlaceEditorScreen(circleId: s.pathParameters['circleId']!, placeId: s.pathParameters['placeId']), modal: true),
       r('/chat/:circleId', (s) => ThreadListScreen(circleId: s.pathParameters['circleId']!)),

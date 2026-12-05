@@ -13,6 +13,7 @@ import 'package:kinship/data/models.dart';
 import 'package:kinship/features/auth/auth_screens.dart';
 import 'package:kinship/features/membership/membership_tab.dart';
 import 'package:kinship/features/safety/safety_tab.dart';
+import 'package:kinship/features/safety/sos_setup_screen.dart';
 import 'package:kinship/features/settings/settings_screens.dart';
 import 'package:kinship/state/providers.dart';
 
@@ -68,4 +69,5 @@ void main() {
   testWidgets('membership', (t) => _shot(t, 'membership', const MembershipTab()));
   testWidgets('settings', (t) => _shot(t, 'settings', const SettingsScreen()));
   testWidgets('sos', (t) => _shot(t, 'sos', const SosScreen()));
+  testWidgets('sos-setup', (t) => _shot(t, 'sos-setup', const SosSetupScreen()));
 }

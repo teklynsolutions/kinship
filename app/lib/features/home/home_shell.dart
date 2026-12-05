@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/tokens.dart';
 
-/// Bottom tab bar: Location · Driving · Safety · Membership.
+/// Bottom tab bar: Location · Safety · Membership.
+/// Driving lives inside Safety (Driving Safety section), as three focused tabs
+/// keep the map one tap away and match how families use the app.
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -24,7 +26,6 @@ class HomeShell extends StatelessWidget {
           },
           items: const [
             BottomNavigationBarItem(icon: Icon(CupertinoIcons.map), activeIcon: Icon(CupertinoIcons.map_fill), label: 'Location'),
-            BottomNavigationBarItem(icon: Icon(CupertinoIcons.car_detailed), label: 'Driving'),
             BottomNavigationBarItem(icon: Icon(CupertinoIcons.shield), activeIcon: Icon(CupertinoIcons.shield_fill), label: 'Safety'),
             BottomNavigationBarItem(icon: Icon(CupertinoIcons.star), activeIcon: Icon(CupertinoIcons.star_fill), label: 'Membership'),
           ],

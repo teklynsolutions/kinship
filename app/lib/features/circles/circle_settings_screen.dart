@@ -68,7 +68,7 @@ class CircleSettingsScreen extends ConsumerWidget {
                 if (inBubble)
                   KRow(title: 'Pop Bubble', icon: CupertinoIcons.circle, iconColor: CupertinoColors.systemTeal, onTap: () => runK(context, () => repo.popBubble(circleId), success: 'Bubble popped'))
                 else
-                  KRow(title: 'Start a Bubble', icon: CupertinoIcons.circle_fill, iconColor: CupertinoColors.systemTeal, onTap: () => _bubble(context, ref)),
+                  KRow(title: 'Start a Bubble', icon: CupertinoIcons.circle_fill, iconColor: CupertinoColors.systemTeal, onTap: () => context.push('/bubble/$circleId')),
               ],
             ),
             KSection(header: 'Members', children: [
@@ -140,45 +140,6 @@ class CircleSettingsScreen extends ConsumerWidget {
         ref.invalidate(circlesProvider);
         ref.invalidate(circleDetailProvider(circleId));
       });
-    }
-  }
-
-  Future<void> _bubble(BuildContext context, WidgetRef ref) async {
-    var radius = 2000.0;
-    var hours = 2;
-    final go = await showCupertinoModalPopup<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, set) => Container(
-          padding: EdgeInsets.fromLTRB(KSpace.lg, KSpace.md, KSpace.lg, MediaQuery.paddingOf(c).bottom + KSpace.md),
-          decoration: BoxDecoration(color: KColors.background.resolveFrom(c), borderRadius: const BorderRadius.vertical(top: Radius.circular(KRadius.xl))),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const KGrabber(),
-            Text('Start a Bubble', style: KText.title2),
-            const SizedBox(height: KSpace.xs),
-            Text('Your circle will see that you are somewhere in this area, not exactly where.', style: KText.subhead.secondaryIn(context)),
-            const SizedBox(height: KSpace.lg),
-            Text('Area: ${(radius / 1000).toStringAsFixed(radius < 10000 ? 1 : 0)} km radius', style: KText.headline),
-            CupertinoSlider(value: radius, min: 500, max: 40000, divisions: 79, onChanged: (v) => set(() => radius = v)),
-            const SizedBox(height: KSpace.sm),
-            Text('Duration', style: KText.headline),
-            const SizedBox(height: KSpace.xs),
-            SizedBox(
-              width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<int>(
-                groupValue: hours,
-                onValueChanged: (v) => set(() => hours = v ?? 2),
-                children: {for (final h in [1, 2, 3, 4, 6]) h: Text('$h hr')},
-              ),
-            ),
-            const SizedBox(height: KSpace.xl),
-            KButton('Start Bubble', onPressed: () => Navigator.pop(c, true)),
-          ]),
-        ),
-      ),
-    );
-    if (go == true && context.mounted) {
-      await runK(context, () => ref.read(repoProvider).startBubble(circleId, radius.round(), hours), success: 'Bubble started');
     }
   }
 

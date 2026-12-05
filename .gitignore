@@ -4,7 +4,7 @@ dist/
 *.log
 .DS_Store
 # Flutter
-app/.dart_tool/
+app/.dart_tool/ 
 app/build/
 app/.flutter-plugins*
 app/.packages
